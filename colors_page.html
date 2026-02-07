@@ -1,0 +1,418 @@
+```html
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Better Color for Image Generation</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Color-aware image generation for creators. Fix washed-out tones, broken palettes, and inconsistent color." />
+
+  <style>
+    :root{
+      /* palette */
+      --bg: #0b0b08;          /* near-black, warm */
+      --panel: #11110c;       /* warm dark */
+      --border: #2b2a1a;      /* olive */
+      --fg: #d6d5ae;          /* your base */
+      --muted: #b8b48b;       /* softened */
+      --ochre: #c9a24f;       /* yellow ochre */
+      --ochre2: #a98232;      /* deeper ochre */
+      --ink: #0b0b08;
+      --glow: rgba(214,213,174,.25);
+
+      --radius: 14px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      font-family: var(--mono);
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.55;
+      letter-spacing: 0.01em;
+    }
+
+    /* Dither + noise layers */
+    body::before{
+      content:"";
+      position:fixed;
+      inset:0;
+      pointer-events:none;
+      opacity:0.32;
+      mix-blend-mode: overlay;
+      background:
+        /* coarse “dither” diagonals */
+        repeating-linear-gradient(
+          45deg,
+          rgba(214,213,174,0.06) 0px,
+          rgba(214,213,174,0.06) 1px,
+          rgba(0,0,0,0) 1px,
+          rgba(0,0,0,0) 4px
+        ),
+        /* counter-hatch */
+        repeating-linear-gradient(
+          -45deg,
+          rgba(201,162,79,0.05) 0px,
+          rgba(201,162,79,0.05) 1px,
+          rgba(0,0,0,0) 1px,
+          rgba(0,0,0,0) 5px
+        );
+      filter: contrast(120%);
+    }
+
+    /* SVG noise overlay */
+    .noise{
+      position:fixed;
+      inset:0;
+      pointer-events:none;
+      opacity:0.18;
+      mix-blend-mode: soft-light;
+    }
+
+    .wrap{
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 64px 20px 80px;
+    }
+
+    .top{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:16px;
+      margin-bottom: 26px;
+    }
+
+    .brand{
+      display:flex;
+      align-items:center;
+      gap:14px;
+      min-width: 280px;
+    }
+
+    .tag{
+      font-size: 12px;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      border-radius: 999px;
+      background: rgba(17,17,12,.55);
+      box-shadow: 0 0 0 1px rgba(201,162,79,.06) inset;
+      white-space:nowrap;
+    }
+
+    h1{
+      font-size: 40px;
+      letter-spacing: -0.02em;
+      margin: 10px 0 12px;
+      text-transform: lowercase;
+    }
+
+    p{
+      color: var(--muted);
+      font-size: 17px;
+      max-width: 760px;
+      margin: 0 0 16px;
+    }
+
+    .grid{
+      display:grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 14px;
+      margin-top: 22px;
+    }
+
+    .card{
+      grid-column: span 12;
+      background: linear-gradient(180deg, rgba(17,17,12,.92), rgba(17,17,12,.75));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 18px;
+      position: relative;
+      overflow:hidden;
+      box-shadow:
+        0 0 0 1px rgba(214,213,174,.06) inset,
+        0 12px 32px rgba(0,0,0,.35);
+    }
+
+    .card::after{
+      content:"";
+      position:absolute;
+      inset:-40px -40px auto auto;
+      width: 180px;
+      height: 180px;
+      background: radial-gradient(circle at 30% 30%, rgba(201,162,79,.35), rgba(0,0,0,0) 65%);
+      filter: blur(6px);
+      opacity: .75;
+      pointer-events:none;
+    }
+
+    .kicker{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      margin-bottom: 8px;
+    }
+
+    .dot{
+      width: 8px; height: 8px;
+      border-radius: 2px;
+      background: var(--ochre);
+      box-shadow: 0 0 0 3px rgba(201,162,79,.12);
+    }
+
+    .card strong{
+      font-weight: 700;
+      color: var(--fg);
+      text-transform: lowercase;
+      letter-spacing: 0.02em;
+      font-size: 14px;
+    }
+
+    ul{
+      margin: 10px 0 0;
+      padding-left: 16px;
+      color: var(--fg);
+    }
+
+    li{
+      margin: 8px 0;
+      color: var(--fg);
+    }
+
+    .split{
+      grid-column: span 12;
+      display:grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .half{ grid-column: span 12; }
+
+    @media (min-width: 760px){
+      .half{ grid-column: span 6; }
+    }
+
+    .ctaBlock{
+      margin-top: 26px;
+      padding: 18px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(17,17,12,.9), rgba(17,17,12,.65));
+      box-shadow: 0 0 0 1px rgba(214,213,174,.06) inset;
+    }
+
+    .ctaRow{
+      display:flex;
+      gap: 10px;
+      flex-wrap:wrap;
+      margin-top: 12px;
+    }
+
+    input{
+      font-family: var(--mono);
+      background: rgba(9,9,7,.75);
+      border: 1px solid var(--border);
+      color: var(--fg);
+      padding: 12px 12px;
+      border-radius: 10px;
+      min-width: 260px;
+      font-size: 15px;
+      outline:none;
+      box-shadow: 0 0 0 1px rgba(201,162,79,.05) inset;
+    }
+    input::placeholder{ color: rgba(214,213,174,.55); }
+
+    button{
+      font-family: var(--mono);
+      background: linear-gradient(180deg, var(--ochre), var(--ochre2));
+      border: 1px solid rgba(0,0,0,.35);
+      color: var(--ink);
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 15px;
+      cursor: pointer;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      text-transform: lowercase;
+      box-shadow:
+        0 10px 24px rgba(201,162,79,.18),
+        0 0 0 1px rgba(214,213,174,.08) inset;
+    }
+
+    button:active{ transform: translateY(1px); }
+
+    .fine{
+      margin-top: 10px;
+      font-size: 12px;
+      color: rgba(214,213,174,.7);
+    }
+
+    footer{
+      margin-top: 64px;
+      color: rgba(214,213,174,.62);
+      font-size: 12px;
+      border-top: 1px dashed rgba(214,213,174,.22);
+      padding-top: 16px;
+    }
+
+    /* “pixel-ish” divider */
+    .rule{
+      height: 10px;
+      margin: 22px 0 10px;
+      background:
+        repeating-linear-gradient(
+          90deg,
+          rgba(214,213,174,.22) 0px,
+          rgba(214,213,174,.22) 6px,
+          rgba(0,0,0,0) 6px,
+          rgba(0,0,0,0) 10px
+        );
+      opacity: .9;
+      border-radius: 3px;
+      filter: contrast(120%);
+    }
+  </style>
+</head>
+
+<body>
+  <!-- subtle procedural noise using SVG turbulence -->
+  <svg class="noise" xmlns="http://www.w3.org/2000/svg">
+    <filter id="n">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/>
+      <feColorMatrix type="matrix" values="
+        1 0 0 0 0
+        0 1 0 0 0
+        0 0 1 0 0
+        0 0 0 .35 0"/>
+    </filter>
+    <rect width="100%" height="100%" filter="url(#n)"></rect>
+  </svg>
+
+  <main class="wrap">
+    <div class="top">
+      <div class="brand">
+        <!-- Logo: thin beveled parallelogram with rainbow gradient (oklch for vivid transitions) -->
+        <svg width="180" height="26" viewBox="0 0 180 26" xmlns="http://www.w3.org/2000/svg" aria-label="logo">
+          <defs>
+            <!-- “CIELAB-inspired” modern alternative: OKLCH (perceptual) -->
+            <linearGradient id="g" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%"  stop-color="oklch(65% 0.30 25)" />
+              <stop offset="18%" stop-color="oklch(72% 0.30 60)" />
+              <stop offset="36%" stop-color="oklch(78% 0.30 95)" />
+              <stop offset="54%" stop-color="oklch(75% 0.27 145)" />
+              <stop offset="72%" stop-color="oklch(72% 0.28 210)" />
+              <stop offset="88%" stop-color="oklch(70% 0.28 280)" />
+              <stop offset="100%" stop-color="oklch(66% 0.30 330)" />
+            </linearGradient>
+
+            <!-- bevel shading -->
+            <linearGradient id="bevel" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="rgba(255,255,255,.22)"/>
+              <stop offset="55%" stop-color="rgba(255,255,255,.03)"/>
+              <stop offset="100%" stop-color="rgba(0,0,0,.35)"/>
+            </linearGradient>
+
+            <!-- clip to parallelogram -->
+            <clipPath id="clip">
+              <polygon points="10,3 176,3 170,23 4,23"/>
+            </clipPath>
+
+            <!-- subtle “dither” inside logo -->
+            <pattern id="pd" width="4" height="4" patternUnits="userSpaceOnUse">
+              <rect width="4" height="4" fill="rgba(0,0,0,0)"/>
+              <rect x="0" y="0" width="1" height="1" fill="rgba(0,0,0,.18)"/>
+              <rect x="2" y="1" width="1" height="1" fill="rgba(0,0,0,.14)"/>
+              <rect x="1" y="3" width="1" height="1" fill="rgba(0,0,0,.12)"/>
+            </pattern>
+          </defs>
+
+          <!-- base shape -->
+          <polygon points="10,3 176,3 170,23 4,23"
+                   fill="url(#g)" stroke="rgba(214,213,174,.25)" stroke-width="1"/>
+
+          <!-- bevel overlay -->
+          <polygon points="10,3 176,3 170,23 4,23"
+                   fill="url(#bevel)" opacity="0.85"/>
+
+          <!-- dither overlay -->
+          <g clip-path="url(#clip)" opacity="0.55">
+            <rect x="0" y="0" width="180" height="26" fill="url(#pd)"/>
+          </g>
+
+          <!-- tiny highlight edge -->
+          <polyline points="10,3 176,3"
+                    stroke="rgba(255,255,255,.28)" stroke-width="1" />
+        </svg>
+
+        <div class="tag">v0 / early access</div>
+      </div>
+
+      <div class="tag">color-aware generation</div>
+    </div>
+
+    <h1>better color for image generation</h1>
+    <p>
+      most image generators get structure right and color wrong.
+      washed-out palettes. broken skin tones. inconsistent grading.
+      this is a lightweight layer that makes color behave like a deliberate decision.
+    </p>
+
+    <div class="rule"></div>
+
+    <section class="grid">
+      <div class="split">
+        <div class="card half">
+          <div class="kicker"><span class="dot"></span><strong>what this is</strong></div>
+          <ul>
+            <li>color-aware generation layer</li>
+            <li>drop-in for existing workflows</li>
+            <li>built for creators + visual teams</li>
+          </ul>
+        </div>
+
+        <div class="card half">
+          <div class="kicker"><span class="dot"></span><strong>what it does</strong></div>
+          <ul>
+            <li>stabilizes palettes across runs</li>
+            <li>preserves subtle color relationships</li>
+            <li>reduces muddy shadows / blown highs</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="kicker"><span class="dot"></span><strong>use cases</strong></div>
+        <ul>
+          <li>consistent brand color + art direction</li>
+          <li>skin tones that don’t drift</li>
+          <li>film-like grading instead of randomness</li>
+          <li>fewer “almost right” generations</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="ctaBlock">
+      <strong>early access</strong>
+      <p style="margin-top:10px;">
+        shipping as a small experiment. if you want in, drop an email.
+        i’m prioritizing people who care about taste + consistency.
+      </p>
+      <div class="ctaRow">
+        <input placeholder="you@domain.com" />
+        <button>request access</button>
+      </div>
+      <div class="fine">
+        (v0 is a landing page only — this button doesn’t submit yet. wire it up later if you want.)
+      </div>
+    </section>
+
+    <footer>
+      built in public. color is not an afterthought.
+    </footer>
+  </main>
+</body>
+</html>
+```
